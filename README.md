@@ -30,3 +30,4 @@ Render ne peut pas s'y connecter). Le Dockerfile applique `alembic upgrade head`
 
 ## Hors perimetre (lots suivants)
 Collections, comptes/roles reels, favoris, podcasts audio hebergés, planification de la synchro.
+# talk_front
