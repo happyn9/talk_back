@@ -42,6 +42,19 @@ class Speaker(Base):
     translations: Mapped[dict] = mapped_column(JSON, default=dict)  # bio par langue
 
 
+class Show(Base):
+    """Emission (serie editoriale) : regroupement de contenus. Ce n'est pas une chaine TV : ni direct ni grille."""
+    __tablename__ = "shows"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    slug: Mapped[str] = mapped_column(String(100), unique=True, index=True)
+    # {"fr": {"name": "...", "description": "..."}, "en": {...}, "sw": {...}}
+    translations: Mapped[dict] = mapped_column(JSON, default=dict)
+    poster_url: Mapped[str | None] = mapped_column(String(500))  # affiche verticale (optionnelle)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class Content(Base):
     __tablename__ = "contents"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -67,5 +80,7 @@ class Content(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
+    show_id: Mapped[int | None] = mapped_column(ForeignKey("shows.id", ondelete="SET NULL"), index=True)
+    show: Mapped["Show | None"] = relationship(lazy="selectin")
     categories: Mapped[list[Category]] = relationship(secondary=content_categories, lazy="selectin")
     speakers: Mapped[list[Speaker]] = relationship(secondary=content_speakers, lazy="selectin")

@@ -5,8 +5,8 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import get_db
 from app.deps import require_admin
-from app.models import CONTENT_TYPES, STATUSES, Category, Content, Speaker
-from app.schemas import AdminContentOut, CategoryCreate, ContentPatch, SyncResult
+from app.models import CONTENT_TYPES, STATUSES, Category, Content, Show, Speaker
+from app.schemas import AdminContentOut, CategoryCreate, ContentPatch, ShowCreate, ShowPatch, SyncResult
 from app.serializers import to_out
 from app.services.sync import sync_videos
 from app.services.youtube import YouTubeClient, YouTubeError
@@ -56,12 +56,21 @@ def admin_patch(content_id: int, body: ContentPatch, db: Session = Depends(get_d
         raise HTTPException(422, f"status invalide: {STATUSES}")
     cat_slugs = data.pop("category_slugs", None)
     spk_slugs = data.pop("speaker_slugs", None)
+    show_slug = data.pop("show_slug", None) if "show_slug" in data else ...
     for k, v in data.items():
         setattr(c, k, v)
     if cat_slugs is not None:
         c.categories = list(db.scalars(select(Category).where(Category.slug.in_(cat_slugs))))
     if spk_slugs is not None:
         c.speakers = list(db.scalars(select(Speaker).where(Speaker.slug.in_(spk_slugs))))
+    if show_slug is not ...:
+        if show_slug in (None, ""):
+            c.show = None
+        else:
+            sh = db.scalar(select(Show).where(Show.slug == show_slug))
+            if not sh:
+                raise HTTPException(422, f"Emission inconnue: {show_slug}")
+            c.show = sh
     db.commit()
     return to_out(c, "fr", admin=True)
 
@@ -74,3 +83,24 @@ def create_category(body: CategoryCreate, db: Session = Depends(get_db)):
     db.add(cat)
     db.commit()
     return {"id": cat.id, "slug": cat.slug}
+
+
+@router.post("/shows", status_code=201)
+def create_show(body: ShowCreate, db: Session = Depends(get_db)):
+    if db.scalar(select(Show.id).where(Show.slug == body.slug)):
+        raise HTTPException(409, "Slug deja utilise")
+    sh = Show(slug=body.slug, translations=body.translations, poster_url=body.poster_url, position=body.position)
+    db.add(sh)
+    db.commit()
+    return {"id": sh.id, "slug": sh.slug}
+
+
+@router.patch("/shows/{slug}")
+def patch_show(slug: str, body: ShowPatch, db: Session = Depends(get_db)):
+    sh = db.scalar(select(Show).where(Show.slug == slug))
+    if not sh:
+        raise HTTPException(404, "Emission introuvable")
+    for k, v in body.model_dump(exclude_unset=True).items():
+        setattr(sh, k, v)
+    db.commit()
+    return {"id": sh.id, "slug": sh.slug, "is_active": sh.is_active}

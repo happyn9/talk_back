@@ -13,6 +13,19 @@ class SpeakerOut(BaseModel):
     name: str
 
 
+class ShowRef(BaseModel):
+    slug: str
+    name: str
+
+
+class ShowOut(BaseModel):
+    slug: str
+    name: str
+    description: str
+    poster_url: str | None
+    video_count: int
+
+
 class ContentOut(BaseModel):
     id: int
     slug: str
@@ -30,6 +43,7 @@ class ContentOut(BaseModel):
     duration_seconds: int | None
     bible_reference: str | None
     ai_generated: bool
+    show: ShowRef | None
     categories: list[CategoryOut]
     speakers: list[SpeakerOut]
 
@@ -62,12 +76,28 @@ class ContentPatch(BaseModel):
     ai_generated: bool | None = None
     category_slugs: list[str] | None = None
     speaker_slugs: list[str] | None = None
+    show_slug: str | None = Field(default=None, description="Slug de l'emission ; chaine vide pour detacher")
 
 
 class CategoryCreate(BaseModel):
     slug: str = Field(pattern=r"^[a-z0-9-]+$", max_length=100)
     translations: dict[str, dict[str, str]]
     position: int = 0
+
+
+class ShowCreate(BaseModel):
+    slug: str = Field(pattern=r"^[a-z0-9-]+$", max_length=100)
+    translations: dict[str, dict[str, str]]
+    poster_url: str | None = Field(default=None, max_length=500)
+    position: int = 0
+
+
+class ShowPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    translations: dict[str, dict[str, str]] | None = None
+    poster_url: str | None = Field(default=None, max_length=500)
+    position: int | None = None
+    is_active: bool | None = None
 
 
 class SyncResult(BaseModel):

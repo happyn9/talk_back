@@ -19,6 +19,22 @@ Public : `GET /api/v1/contents` (filtres `type, category, speaker, q, lang, sort
 Admin (header `X-Admin-Key`, **temporaire**) : `POST /api/v1/admin/youtube/sync`,
 `GET/PATCH /api/v1/admin/contents`, `POST /api/v1/admin/categories`.
 
+## Emissions (shows)
+Une emission regroupe des contenus (ce n'est pas une chaine TV : ni direct, ni grille). Public : `GET /api/v1/shows`,
+`/shows/{slug}`, et le filtre `?show=slug` sur `/contents`. Admin : `POST/PATCH /api/v1/admin/shows`,
+et `show_slug` dans `PATCH /admin/contents/{id}`. L'affiche (`poster_url`) est optionnelle : sans elle, le site
+genere une affiche typographique.
+
+Creer les trois emissions de depart (remplacer l'URL et la cle admin ; les descriptions restent a rediger) :
+```bash
+API=https://VOTRE-API.onrender.com ; KEY=VOTRE_CLE_ADMIN
+for s in "come-close-to-god|Come Close to God" "do-it-anyway|Do It Anyway" "bridging-the-gap|Bridging the Gap"; do
+  slug=${s%%|*}; name=${s##*|}
+  curl -s -X POST "$API/api/v1/admin/shows" -H "X-Admin-Key: $KEY" -H "Content-Type: application/json" \
+    -d "{\"slug\":\"$slug\",\"translations\":{\"fr\":{\"name\":\"$name\"},\"en\":{\"name\":\"$name\"},\"sw\":{\"name\":\"$name\"}}}"
+done
+```
+
 ## Principes
 - La cle YouTube n'existe que cote serveur. La synchro cree des **brouillons** ; publier = decision editoriale.
 - `youtube_video_id` est distinct de l'`id` interne.

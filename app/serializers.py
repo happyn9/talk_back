@@ -1,6 +1,6 @@
-from app.i18n import localize_category, localize_content
+from app.i18n import localize_category, localize_content, localize_show
 from app.models import Content
-from app.schemas import AdminContentOut, CategoryOut, ContentOut, SpeakerOut
+from app.schemas import AdminContentOut, CategoryOut, ContentOut, ShowRef, SpeakerOut
 
 
 def to_out(c: Content, lang: str, admin: bool = False) -> ContentOut:
@@ -13,6 +13,7 @@ def to_out(c: Content, lang: str, admin: bool = False) -> ContentOut:
         subtitle_languages=c.subtitle_languages or [], published_at=c.published_at,
         duration_seconds=c.duration_seconds, bible_reference=c.bible_reference,
         ai_generated=c.ai_generated,
+        show=ShowRef(slug=c.show.slug, name=localize_show(c.show, lang)[0]) if c.show else None,
         categories=[CategoryOut(slug=x.slug, name=localize_category(x, lang)) for x in c.categories],
         speakers=[SpeakerOut(slug=s.slug, name=s.name) for s in c.speakers],
     )

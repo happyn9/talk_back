@@ -3,9 +3,9 @@ from sqlalchemy import or_, select, func
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.i18n import localize_category, resolve_lang
-from app.models import Category, Content, Speaker
-from app.schemas import CategoryOut, ContentOut, Page
+from app.i18n import localize_category, localize_show, resolve_lang
+from app.models import Category, Content, Show, Speaker
+from app.schemas import CategoryOut, ContentOut, Page, ShowOut
 from app.serializers import to_out
 
 router = APIRouter(prefix="/api/v1", tags=["public"])
@@ -24,6 +24,7 @@ def list_contents(
     type: str | None = None,
     category: str | None = None,
     speaker: str | None = None,
+    show: str | None = None,
     q: str | None = Query(default=None, max_length=100),
     sort: str = Query(default="recent", pattern="^(recent|oldest|featured)$"),
     limit: int = Query(default=20, ge=1, le=100),
@@ -37,6 +38,8 @@ def list_contents(
         stmt = stmt.where(Content.categories.any(Category.slug == category))
     if speaker:
         stmt = stmt.where(Content.speakers.any(Speaker.slug == speaker))
+    if show:
+        stmt = stmt.where(Content.show.has(Show.slug == show))
     if q:
         like = f"%{q.lower()}%"
         stmt = stmt.where(or_(func.lower(Content.title).like(like), func.lower(Content.description).like(like)))
@@ -76,3 +79,26 @@ def categories(response: Response, lang: str | None = None, db: Session = Depend
     rows = db.scalars(select(Category).order_by(Category.position, Category.slug)).all()
     response.headers["Cache-Control"] = CACHE
     return [CategoryOut(slug=c.slug, name=localize_category(c, lang)) for c in rows]
+
+
+def _show_out(db: Session, sh: Show, lang: str) -> ShowOut:
+    name, description = localize_show(sh, lang)
+    count = db.scalar(select(func.count()).select_from(Content).where(Content.show_id == sh.id, _published())) or 0
+    return ShowOut(slug=sh.slug, name=name, description=description, poster_url=sh.poster_url, video_count=count)
+
+
+@router.get("/shows", response_model=list[ShowOut])
+def shows(response: Response, lang: str | None = None, db: Session = Depends(get_db)) -> list[ShowOut]:
+    lang = resolve_lang(lang)
+    rows = db.scalars(select(Show).where(Show.is_active.is_(True)).order_by(Show.position, Show.slug)).all()
+    response.headers["Cache-Control"] = CACHE
+    return [_show_out(db, sh, lang) for sh in rows]
+
+
+@router.get("/shows/{slug}", response_model=ShowOut)
+def show_detail(slug: str, response: Response, lang: str | None = None, db: Session = Depends(get_db)) -> ShowOut:
+    sh = db.scalar(select(Show).where(Show.slug == slug, Show.is_active.is_(True)))
+    if not sh:
+        raise HTTPException(404, "Emission introuvable")
+    response.headers["Cache-Control"] = CACHE
+    return _show_out(db, sh, resolve_lang(lang))

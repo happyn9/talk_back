@@ -102,3 +102,32 @@ def test_invalid_status_rejected(client):
 
 def test_health(client):
     assert client.get("/health").json() == {"status": "ok"}
+
+
+def test_shows_flow(client):
+    client.post("/api/v1/admin/youtube/sync", headers=H)
+    r = client.post("/api/v1/admin/shows", headers=H, json={
+        "slug": "do-it-anyway", "translations": {"en": {"name": "Do It Anyway", "description": "Keep going."}, "fr": {"name": "Do It Anyway"}}})
+    assert r.status_code == 201
+    assert client.post("/api/v1/admin/shows", headers=H, json={"slug": "do-it-anyway", "translations": {}}).status_code == 409
+    assert client.post("/api/v1/admin/shows", json={"slug": "x", "translations": {}}).status_code == 401
+    items = client.get("/api/v1/admin/contents", headers=H).json()
+    cid = items[0]["id"]
+    # assigner une emission inconnue -> 422
+    assert client.patch(f"/api/v1/admin/contents/{cid}", headers=H, json={"show_slug": "nope"}).status_code == 422
+    r = client.patch(f"/api/v1/admin/contents/{cid}", headers=H, json={"status": "published", "show_slug": "do-it-anyway"})
+    assert r.status_code == 200 and r.json()["show"]["slug"] == "do-it-anyway"
+    # liste publique : compte uniquement les contenus publies
+    shows = client.get("/api/v1/shows", params={"lang": "en"}).json()
+    assert shows == [{"slug": "do-it-anyway", "name": "Do It Anyway", "description": "Keep going.", "poster_url": None, "video_count": 1}]
+    assert client.get("/api/v1/shows/do-it-anyway", params={"lang": "sw"}).json()["name"] == "Do It Anyway"  # repli
+    assert client.get("/api/v1/shows/nope").status_code == 404
+    page = client.get("/api/v1/contents", params={"show": "do-it-anyway"}).json()
+    assert page["total"] == 1 and page["items"][0]["show"]["name"] == "Do It Anyway"
+    assert client.get("/api/v1/contents", params={"show": "autre"}).json()["total"] == 0
+    # desactiver : disparait de la liste publique
+    client.patch("/api/v1/admin/shows/do-it-anyway", headers=H, json={"is_active": False})
+    assert client.get("/api/v1/shows").json() == []
+    # detacher
+    client.patch(f"/api/v1/admin/contents/{cid}", headers=H, json={"show_slug": ""})
+    assert client.get("/api/v1/contents", params={"show": "do-it-anyway"}).json()["total"] == 0
